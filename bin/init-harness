@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+
+import { execFileSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+function printUsage() {
+  console.log(`Usage: init-harness [--force] [target-dir]
+
+Install the standard repo harness starter into a target repository.
+
+Examples:
+  init-harness
+  init-harness /path/to/repo
+  init-harness --force /path/to/repo`);
+}
+
+function getRepoRoot(targetDir) {
+  try {
+    const output = execFileSync('git', ['-C', targetDir, 'rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return output || targetDir;
+  } catch {
+    return targetDir;
+  }
+}
+
+function listFiles(rootDir, relativeDir = '.') {
+  const currentDir = path.join(rootDir, relativeDir);
+  const entries = readdirSync(currentDir, { withFileTypes: true });
+  const files = [];
+
+  for (const entry of entries) {
+    const entryRelativePath = path.join(relativeDir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...listFiles(rootDir, entryRelativePath));
+      continue;
+    }
+    files.push(entryRelativePath);
+  }
+
+  return files.sort();
+}
+
+function ensureParentDir(filePath) {
+  mkdirSync(path.dirname(filePath), { recursive: true });
+}
+
+function renderTemplate(content, repoName, repoRoot) {
+  return content
+    .replaceAll('__REPO_NAME__', repoName)
+    .replaceAll('__REPO_ROOT__', repoRoot);
+}
+
+function updatePackageJson(packageJsonPath, force) {
+  const desiredScripts = {
+    resume: 'bash scripts/dev/resume.sh',
+    status: 'bash scripts/dev/status.sh',
+    doctor: 'bash scripts/dev/doctor.sh',
+  };
+
+  const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
+  packageJson.scripts ??= {};
+
+  const added = [];
+  const skipped = [];
+
+  for (const [name, command] of Object.entries(desiredScripts)) {
+    if (packageJson.scripts[name] && !force) {
+      skipped.push(`${name} (already exists)`);
+      continue;
+    }
+    packageJson.scripts[name] = command;
+    added.push(name);
+  }
+
+  writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
+  return { added, skipped };
+}
+
+const args = process.argv.slice(2);
+const force = args.includes('--force');
+const help = args.includes('--help') || args.includes('-h');
+const targetArg = args.find((arg) => !arg.startsWith('-'));
+
+if (help) {
+  printUsage();
+  process.exit(0);
+}
+
+const homeDir = process.env.HOME;
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const repoTemplateRoot = path.resolve(scriptDir, '..', 'template');
+const globalTemplateRoot = homeDir
+  ? path.join(homeDir, '.codex', 'templates', 'repo-harness-starter')
+  : null;
+const templateRoot = existsSync(repoTemplateRoot)
+  ? repoTemplateRoot
+  : globalTemplateRoot && existsSync(globalTemplateRoot)
+    ? globalTemplateRoot
+    : null;
+if (!templateRoot) {
+  console.error('Template root not found.');
+  process.exit(1);
+}
+
+const targetDir = path.resolve(targetArg ?? process.cwd());
+if (!existsSync(targetDir) || !statSync(targetDir).isDirectory()) {
+  console.error(`Target directory not found: ${targetDir}`);
+  process.exit(1);
+}
+
+const repoRoot = getRepoRoot(targetDir);
+const repoName = path.basename(repoRoot);
+
+const templateFiles = listFiles(templateRoot);
+const written = [];
+const skippedFiles = [];
+
+for (const relativePath of templateFiles) {
+  const sourcePath = path.join(templateRoot, relativePath);
+  const destinationPath = path.join(repoRoot, relativePath);
+
+  if (existsSync(destinationPath) && !force) {
+    skippedFiles.push(relativePath);
+    continue;
+  }
+
+  ensureParentDir(destinationPath);
+  const sourceContent = readFileSync(sourcePath, 'utf8');
+  const renderedContent = renderTemplate(sourceContent, repoName, repoRoot);
+  writeFileSync(destinationPath, renderedContent);
+
+  if (relativePath.endsWith('.sh')) {
+    chmodSync(destinationPath, 0o755);
+  } else {
+    const sourceMode = statSync(sourcePath).mode & 0o777;
+    chmodSync(destinationPath, sourceMode || 0o644);
+  }
+
+  written.push(relativePath);
+}
+
+let packageScriptsResult = null;
+const packageJsonPath = path.join(repoRoot, 'package.json');
+if (existsSync(packageJsonPath)) {
+  packageScriptsResult = updatePackageJson(packageJsonPath, force);
+}
+
+console.log(`Initialized harness starter for: ${repoRoot}`);
+
+if (written.length > 0) {
+  console.log('\nFiles written:');
+  for (const relativePath of written) {
+    console.log(`- ${relativePath}`);
+  }
+}
+
+if (skippedFiles.length > 0) {
+  console.log('\nFiles skipped:');
+  for (const relativePath of skippedFiles) {
+    console.log(`- ${relativePath}`);
+  }
+}
+
+if (packageScriptsResult) {
+  console.log('\npackage.json scripts:');
+  for (const name of packageScriptsResult.added) {
+    console.log(`- added ${name}`);
+  }
+  for (const entry of packageScriptsResult.skipped) {
+    console.log(`- skipped ${entry}`);
+  }
+} else {
+  console.log('\nNo package.json detected. Use the shell scripts directly.');
+}
+
+console.log('\nNext steps:');
+console.log('- review AGENTS.md and docs/next-session.md');
+console.log('- replace placeholders in the docs with repo-specific details');
+console.log('- run ./scripts/dev/doctor.sh');
+console.log('- run ./scripts/dev/status.sh');
