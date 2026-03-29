@@ -1,0 +1,16 @@
+{
+  "name": "repo-harness-starter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reusable starter for agent-legible repository harnesses.",
+  "bin": {
+    "init-harness": "./bin/init-harness"
+  },
+  "scripts": {
+    "validate": "bash scripts/validate.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

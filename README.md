@@ -13,6 +13,7 @@ Reusable starter for making repositories more agent-legible and easier to operat
 
 - `bin/init-harness`: bootstrap script that installs the starter into a target repo
 - `template/`: the files stamped into each target repo
+- `scripts/validate.sh`: local smoke test used by CI
 
 ## Usage
 
@@ -27,6 +28,16 @@ Or run it while your shell is inside a target repository:
 ```sh
 /absolute/path/to/repo-harness-starter/bin/init-harness
 ```
+
+## Validation
+
+Run the repository self-check locally:
+
+```sh
+npm run validate
+```
+
+This syntax-checks the launcher, bootstraps a temporary git repo, and verifies the generated harness with `doctor.sh`.
 
 ## Safe Defaults
 
