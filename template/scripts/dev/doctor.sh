@@ -15,6 +15,7 @@ fi
 
 for path in \
   "AGENTS.md" \
+  "CLAUDE.md" \
   "docs/next-session.md" \
   "docs/task-board.md" \
   "docs/blockers.md" \

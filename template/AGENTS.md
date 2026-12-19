@@ -24,13 +24,13 @@ If the repo uses `package.json`, wire these shell scripts to `resume`, `status`,
 - `docs/lessons-learned.md`: root causes and prevention rules
 - `docs/decision-log.md`: durable implementation and product decisions
 - `docs/runbooks`: operator workflows
-- `docs/templates/agent-task.md`: task-contract template for clarification-first execution
+- `docs/templates/agent-task.md`: optional task template for larger work
 - `scripts/dev`: repo harness entrypoints
 
 ## Working Rules
 
 - Prefer deterministic checks over manual spot checks.
-- Start every new implementation task with a clarification phase before making code changes.
-- Freeze an implementation contract before editing code.
-- After the contract is confirmed, execute autonomously unless a true hard blocker appears.
+- Ask only about material ambiguity in behavior, scope, data or architecture; otherwise proceed and state the assumptions you made.
+- For larger or multi-session work, `docs/templates/agent-task.md` is an optional task template; small changes need no task record.
 - Update `docs/task-board.md`, `docs/blockers.md`, and `docs/lessons-learned.md` when repo operating knowledge changes.
+- Git: after verified changes, commit only the task's files and push to the default branch; never force-push or rewrite pushed history.

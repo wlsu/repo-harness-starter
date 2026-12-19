@@ -1,10 +1,10 @@
 # Repo Harness Starter
 
-Reusable starter for making repositories more agent-legible and easier to operate with Codex.
+Reusable starter for making repositories more agent-legible and easier to operate with coding agents (Codex, Claude Code and others).
 
 ## What It Installs
 
-- a short repo `AGENTS.md`
+- a short repo `AGENTS.md`, plus a `CLAUDE.md` that imports it
 - session memory docs under `docs/`
 - a task-contract template
 - lightweight `resume`, `status`, and `doctor` harness scripts
